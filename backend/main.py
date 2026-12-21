@@ -1,0 +1,344 @@
+import json
+import random
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from typing import Generator, List, Optional
+
+from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from models import (
+    MERCHANT_NAME,
+    MERCHANT_VPA,
+    BankCredit,
+    Blacklist,
+    FlaggedIncident,
+    Order,
+    SessionLocal,
+    init_db,
+)
+from ocr_forensics import analyze_screenshot
+from pdf_export import build_evidence_pdf
+from reconciler import reconcile_bank_csv
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(title="Credora API", version="1.0.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def get_db() -> Generator[Session, None, None]:
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+class CreateOrderRequest(BaseModel):
+    amount: float = Field(..., gt=0)
+    customer_note: Optional[str] = None
+
+
+class SimulateOrderRequest(BaseModel):
+    outcome: str  # "PAID" | "DELAYED" | "FAKE_BLOCKED"
+
+
+class BlacklistToggleRequest(BaseModel):
+    identifier: str
+    reason: Optional[str] = "Flagged by merchant"
+
+
+def _iso(dt: Optional[datetime]) -> Optional[str]:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.isoformat().replace("+00:00", "Z")
+
+
+def _next_order_id(db: Session) -> str:
+    count = db.query(Order).count()
+    return f"ORD-{8821 + count}"
+
+
+def _generate_utr() -> str:
+    return f"4356{random.randint(10000000, 99999999)}"
+
+
+def _map_order_status_to_ledger(status: str) -> str:
+    if status == "PAID":
+        return "Matched"
+    if status == "FAKE_BLOCKED":
+        return "Unmatched / Fraud"
+    return "Pending"
+
+
+@app.post("/api/orders")
+def create_order(payload: CreateOrderRequest, db: Session = Depends(get_db)):
+    order_id = _next_order_id(db)
+    upi_qr = f"upi://pay?pa={MERCHANT_VPA}&pn={MERCHANT_NAME}&am={int(payload.amount) if payload.amount.is_integer() else payload.amount}&tr={order_id}"
+    order = Order(
+        order_id=order_id,
+        amount=payload.amount,
+        customer_note=payload.customer_note,
+        upi_qr_string=upi_qr,
+        status="WAITING",
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+
+    return {
+        "order_id": order.order_id,
+        "amount": order.amount,
+        "upi_qr_string": order.upi_qr_string,
+        "status": order.status,
+        "created_at": _iso(order.created_at),
+    }
+
+
+@app.get("/api/orders/{order_id}/status")
+def get_order_status(order_id: str, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    return {
+        "order_id": order.order_id,
+        "status": order.status,
+        "utr": order.utr,
+        "paid_at": _iso(order.paid_at),
+    }
+
+
+@app.post("/api/orders/{order_id}/simulate")
+def simulate_order(order_id: str, payload: SimulateOrderRequest, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    outcome = payload.outcome.upper()
+    if outcome == "PAID":
+        utr = order.utr or _generate_utr()
+        now = datetime.now(timezone.utc)
+        order.status = "PAID"
+        order.utr = utr
+        order.paid_at = now
+        if not db.query(BankCredit).filter(BankCredit.utr == utr).first():
+            db.add(
+                BankCredit(
+                    utr=utr,
+                    amount=order.amount,
+                    payer_vpa="demo.customer@okaxis",
+                    order_id=order.order_id,
+                    credit_timestamp=now,
+                    reconciled=True,
+                )
+            )
+    elif outcome == "FAKE_BLOCKED":
+        utr = order.utr or _generate_utr()
+        order.status = "FAKE_BLOCKED"
+        order.utr = utr
+        db.add(
+            FlaggedIncident(
+                order_id=order.order_id,
+                utr=utr,
+                verdict="FAKE",
+                extracted_amount=order.amount,
+                scammer_vpa="scammer.demo@ybl",
+                forensics_flags=json.dumps(
+                    [
+                        "Simulated fake screenshot attack",
+                        "UTR not found in bank credit ledger",
+                    ]
+                ),
+                ela_score=18.4,
+            )
+        )
+    elif outcome == "DELAYED":
+        order.status = "WAITING"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid simulation outcome")
+
+    db.commit()
+    db.refresh(order)
+
+    return {
+        "order_id": order.order_id,
+        "status": order.status,
+        "utr": order.utr,
+        "paid_at": _iso(order.paid_at),
+    }
+
+
+@app.post("/api/verify-screenshot")
+async def verify_screenshot_endpoint(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    image_bytes = await file.read()
+    if not image_bytes:
+        raise HTTPException(status_code=400, detail="Empty image file")
+    return analyze_screenshot(db, image_bytes, filename=file.filename or "screenshot.png")
+
+
+@app.get("/api/transactions")
+def list_transactions(db: Session = Depends(get_db)) -> List[dict]:
+    orders = db.query(Order).order_by(Order.created_at.desc()).all()
+    return [
+        {
+            "order_id": o.order_id,
+            "amount": o.amount,
+            "utr": o.utr or "—",
+            "status": _map_order_status_to_ledger(o.status),
+            "timestamp": _iso(o.paid_at or o.created_at),
+            "duplicate_credit": o.duplicate_credit,
+        }
+        for o in orders
+    ]
+
+
+@app.post("/api/reconcile-csv")
+async def reconcile_csv_endpoint(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    csv_bytes = await file.read()
+    if not csv_bytes:
+        raise HTTPException(status_code=400, detail="Empty CSV file")
+    return reconcile_bank_csv(db, csv_bytes)
+
+
+@app.get("/api/fraud-evidence/{order_id}")
+def get_fraud_evidence(order_id: str, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    incident = (
+        db.query(FlaggedIncident)
+        .filter(FlaggedIncident.order_id == order_id)
+        .order_by(FlaggedIncident.created_at.desc())
+        .first()
+    )
+
+    flags = []
+    scammer_vpa = "unknown@upi"
+    if incident:
+        scammer_vpa = incident.scammer_vpa or scammer_vpa
+        if incident.forensics_flags:
+            try:
+                flags = json.loads(incident.forensics_flags)
+            except json.JSONDecodeError:
+                flags = [incident.forensics_flags]
+
+    return {
+        "order_id": order.order_id,
+        "amount": order.amount,
+        "utr": order.utr or "N/A",
+        "status": order.status,
+        "scammer_vpa": scammer_vpa,
+        "credit_received": 0 if order.status == "FAKE_BLOCKED" else order.amount,
+        "forensics_flags": flags or ["UTR not found in bank credit ledger"],
+        "timestamp": _iso(order.created_at),
+    }
+
+
+@app.get("/api/refund-check")
+def check_refund_eligibility(identifier: str, db: Session = Depends(get_db)):
+    query = identifier.strip()
+    order = (
+        db.query(Order)
+        .filter((Order.order_id == query) | (Order.utr == query))
+        .first()
+    )
+    if not order:
+        return {
+            "eligible": False,
+            "reason": "No matching order or UTR found in ledger",
+            "status": "NOT_FOUND",
+        }
+
+    if order.status == "FAKE_BLOCKED":
+        return {
+            "eligible": False,
+            "reason": "Order is flagged as FAKE_BLOCKED — do not issue refund",
+            "status": order.status,
+            "order_id": order.order_id,
+        }
+
+    return {
+        "eligible": order.status == "PAID",
+        "reason": "Verified bank credit found" if order.status == "PAID" else "Payment still pending",
+        "status": order.status,
+        "order_id": order.order_id,
+        "amount": order.amount,
+    }
+
+
+@app.post("/api/blacklist/toggle")
+def toggle_blacklist(payload: BlacklistToggleRequest, db: Session = Depends(get_db)):
+    entry = db.query(Blacklist).filter(Blacklist.identifier == payload.identifier).first()
+    if entry:
+        db.delete(entry)
+        db.commit()
+        return {"identifier": payload.identifier, "blacklisted": False}
+
+    db.add(Blacklist(identifier=payload.identifier, reason=payload.reason))
+    db.commit()
+    return {"identifier": payload.identifier, "blacklisted": True}
+
+
+@app.get("/api/export-pdf/{order_id}")
+def export_order_pdf(order_id: str, db: Session = Depends(get_db)):
+    order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    incident = (
+        db.query(FlaggedIncident)
+        .filter(FlaggedIncident.order_id == order_id)
+        .order_by(FlaggedIncident.created_at.desc())
+        .first()
+    )
+    flags: List[str] = []
+    if incident and incident.forensics_flags:
+        try:
+            flags = json.loads(incident.forensics_flags)
+        except json.JSONDecodeError:
+            flags = [incident.forensics_flags]
+
+    pdf_bytes = build_evidence_pdf(
+        title=f"Fraud & Reconciliation Evidence ({order.order_id})",
+        summary_fields={
+            "Order ID": order.order_id,
+            "Amount (INR)": f"Rs. {order.amount:,.2f}",
+            "UTR": order.utr or "N/A",
+            "Status": order.status,
+            "Duplicate Credit": "Yes" if order.duplicate_credit else "No",
+            "Created At": _iso(order.created_at) or "N/A",
+        },
+        flags=flags,
+    )
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="credora-{order.order_id}.pdf"'},
+    )
