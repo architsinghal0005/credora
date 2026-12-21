@@ -1,0 +1,59 @@
+{
+    "endpoints": {
+        "POST /api/orders": {
+            "request": {
+                "amount": 450,
+                "customer_note": "Optional"
+            },
+            "response": {
+                "order_id": "ORD-8821",
+                "amount": 450,
+                "upi_qr_string": "upi://pay?pa=credora.shop@okaxis&pn=CredoraMart&am=450&tr=ORD-8821",
+                "status": "WAITING",
+                "created_at": "2026-12-21T10:15:00Z"
+            }
+        },
+        "GET /api/orders/:order_id/status": {
+            "response": {
+                "order_id": "ORD-8821",
+                "status": "PAID | WAITING | FAKE_BLOCKED",
+                "utr": "435612987654",
+                "paid_at": "2026-12-21T10:15:42Z"
+            }
+        },
+        "POST /api/verify-screenshot": {
+            "request": "multipart/form-data (file: image)",
+            "response": {
+                "extracted_utr": "435612987654",
+                "extracted_amount": 450,
+                "verdict": "SAFE | FAKE | REUSED | MISMATCHED",
+                "forensics_flags": [
+                    "Font mismatch on amount",
+                    "UTR not found in credit ledger"
+                ],
+                "ledger_match": false
+            }
+        },
+        "GET /api/transactions": {
+            "response": [
+                {
+                    "order_id": "ORD-8821",
+                    "amount": 450,
+                    "utr": "435612987654",
+                    "status": "Matched | Pending | Unmatched / Fraud",
+                    "timestamp": "2026-12-21T10:15:42Z",
+                    "duplicate_credit": false
+                }
+            ]
+        },
+        "POST /api/reconcile-csv": {
+            "request": "multipart/form-data (file: bank_statement.csv)",
+            "response": {
+                "total_rows": 42,
+                "matched": 38,
+                "pending": 2,
+                "fraud_or_unmatched": 2
+            }
+        }
+    }
+}
