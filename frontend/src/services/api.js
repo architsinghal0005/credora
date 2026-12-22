@@ -5,8 +5,8 @@
  * Flip USE_MOCK to false and set API_BASE_URL when connecting to the live backend.
  */
 
-const USE_MOCK = true;
-const API_BASE_URL = '/api';
+const USE_MOCK = false;
+const API_BASE_URL = 'https://credora-kgj2.onrender.com/api';
 
 // =============================================================================
 // Mock Merchant & Ledger Data (ALL mock data lives exclusively in this file)
