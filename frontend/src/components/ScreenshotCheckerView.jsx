@@ -59,7 +59,7 @@ export default function ScreenshotCheckerView() {
       return undefined;
     }
     const id = setInterval(() => {
-      setScanStepIdx((prev) => (prev + 1) % SCAN_STEPS.length);
+      setScanStepIdx((prev) => Math.min(prev + 1, SCAN_STEPS.length - 1));
     }, 650);
     return () => clearInterval(id);
   }, [verifying]);
