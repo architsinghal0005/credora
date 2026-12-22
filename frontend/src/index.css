@@ -21,6 +21,26 @@
   html.dark body {
     background-color: #090d16;
     color: #f1f5f9;
+    color-scheme: dark;
+  }
+
+  html.dark ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  html.dark ::-webkit-scrollbar-track {
+    background: #090d16;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #1e293b;
+    border-radius: 9999px;
+    border: 2px solid #090d16;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #334155;
   }
 
   input[type="number"]::-webkit-inner-spin-button,

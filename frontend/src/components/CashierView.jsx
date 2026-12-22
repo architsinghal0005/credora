@@ -254,7 +254,7 @@ export default function CashierView() {
     <div className="space-y-5">
       {/* Compact KPI Strip */}
       <section aria-label="Today's Metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-white/10 dark:bg-[#0B111B]/80">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Today&apos;s Verified
           </p>
@@ -262,7 +262,7 @@ export default function CashierView() {
             {formatINR(animVerified)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-white/10 dark:bg-[#0B111B]/80">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Blocked Fraud
           </p>
@@ -270,7 +270,7 @@ export default function CashierView() {
             {formatINR(animBlocked)}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-white/10 dark:bg-[#0B111B]/80">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Pending
           </p>
@@ -278,7 +278,7 @@ export default function CashierView() {
             {animPending}
           </p>
         </div>
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-[#111827]">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-white/10 dark:bg-[#0B111B]/80">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Active Orders
           </p>
@@ -291,7 +291,7 @@ export default function CashierView() {
       {/* Main 2-Column Cashier Workspace */}
       <div className="grid gap-5 lg:grid-cols-12">
         {/* Left: Amount Entry & Quick Add */}
-        <section className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-[#111827]">
+        <section className="lg:col-span-5 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0B111B]/80">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -377,7 +377,7 @@ export default function CashierView() {
 
         {/* Right: Dynamic QR & Live Status Card */}
         <section
-          className={`lg:col-span-7 rounded-2xl border bg-white p-5 shadow-sm transition-all dark:bg-[#111827] ${
+          className={`lg:col-span-7 rounded-2xl border bg-white p-5 shadow-sm transition-all dark:bg-[#0B111B]/80 ${
             currentStatus === 'WAITING'
               ? 'border-teal-400/70 animate-qr-scan dark:border-teal-500/50'
               : currentStatus === 'PAID'
@@ -579,7 +579,7 @@ export default function CashierView() {
       {/* Live Activity Feed Strip */}
       <section
         aria-label="Live Activity Feed"
-        className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-[#111827]"
+        className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-[#0B111B]/80"
       >
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
           <Activity className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
