@@ -682,3 +682,18 @@ export async function simulateOrderOutcome(orderId, outcome) {
     paid_at: existing.paid_at,
   };
 }
+
+
+export async function resetDashboard() {
+  if (!USE_MOCK) {
+    const res = await fetch(`${API_BASE_URL}/reset`, { method: 'POST' });
+    if (!res.ok) {
+      throw new Error('Failed to reset dashboard.');
+    }
+    return res.json();
+  }
+
+  transactionsStore = [...INITIAL_TRANSACTIONS];
+  MOCK_ORDERS.clear();
+  return { status: 'ok' };
+}
