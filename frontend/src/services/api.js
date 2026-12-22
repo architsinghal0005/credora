@@ -336,20 +336,6 @@ export async function checkOrderStatus(orderId) {
   };
 }
 
-export async function resetDashboard() {
-  if (!USE_MOCK) {
-    const res = await fetch(`${API_BASE_URL}/reset`, { method: 'POST' });
-    if (!res.ok) {
-      throw new Error('Failed to reset dashboard.');
-    }
-    return res.json();
-  }
-
-  transactionsStore = [...INITIAL_TRANSACTIONS];
-  MOCK_ORDERS.clear();
-  return { status: 'ok' };
-}
-
 /**
  * POST /api/verify-screenshot
  * @param {File | FormData} input - Image file or FormData containing key "file"
@@ -695,18 +681,4 @@ export async function simulateOrderOutcome(orderId, outcome) {
     utr: existing.utr,
     paid_at: existing.paid_at,
   };
-}
-
-export async function resetDashboard() {
-  if (!USE_MOCK) {
-    const res = await fetch(`${API_BASE_URL}/reset`, { method: 'POST' });
-    if (!res.ok) {
-      throw new Error('Failed to reset dashboard.');
-    }
-    return res.json();
-  }
-
-  transactionsStore = [...INITIAL_TRANSACTIONS];
-  MOCK_ORDERS.clear();
-  return { status: 'ok' };
 }
