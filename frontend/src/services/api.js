@@ -610,6 +610,19 @@ export async function createDemoOrder() {
  * @param {'PAID' | 'DELAYED' | 'FAKE_BLOCKED'} outcome
  */
 export async function simulateOrderOutcome(orderId, outcome) {
+  if (!USE_MOCK) {
+    const res = await fetch(`${API_BASE_URL}/orders/${encodeURIComponent(orderId)}/simulate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ outcome }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to simulate order outcome.');
+    }
+    return res.json();
+  }
+
   await delay(220);
   const existing = MOCK_ORDERS.get(orderId);
   if (!existing) {
