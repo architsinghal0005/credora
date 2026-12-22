@@ -342,3 +342,14 @@ def export_order_pdf(order_id: str, db: Session = Depends(get_db)):
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="credora-{order.order_id}.pdf"'},
     )
+
+
+@app.post("/api/reset")
+def reset_demo_data(db: Session = Depends(get_db)):
+    db.query(FlaggedIncident).delete()
+    db.query(Blacklist).delete()
+    db.query(BankCredit).delete()
+    db.query(Order).delete()
+    db.commit()
+    init_db()
+    return {"status": "ok", "message": "Dashboard reset to initial state"}

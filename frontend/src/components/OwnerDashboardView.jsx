@@ -3,11 +3,12 @@ import {
   FileSpreadsheet,
   FileDown,
   RefreshCw,
+  RotateCcw,
   Loader2,
   ChevronRight,
   GitCompareArrows,
 } from 'lucide-react';
-import { getTransactions, uploadBankCSV } from '../services/api.js';
+import { getTransactions, uploadBankCSV, resetDashboard } from '../services/api.js';
 import { useCredora } from '../context/CredoraContext.jsx';
 import { formatDateTime, formatINR } from '../utils/format.js';
 import { exportTransactionsEvidencePdf } from '../utils/pdfExport.js';
@@ -49,9 +50,24 @@ export default function OwnerDashboardView() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('All');
 
-  const [csvSummary, setCsvSummary] = useState(null);
-  const [csvFileName, setCsvFileName] = useState('');
+  const [csvSummary, setCsvSummary] = useState(() => {
+    try {
+      const saved = localStorage.getItem('credora_last_csv');
+      return saved ? JSON.parse(saved).summary || null : null;
+    } catch {
+      return null;
+    }
+  });
+  const [csvFileName, setCsvFileName] = useState(() => {
+    try {
+      const saved = localStorage.getItem('credora_last_csv');
+      return saved ? JSON.parse(saved).fileName || '' : '';
+    } catch {
+      return '';
+    }
+  });
   const [uploadingCsv, setUploadingCsv] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const [error, setError] = useState('');
 
@@ -109,12 +125,36 @@ export default function OwnerDashboardView() {
     try {
       const summary = await uploadBankCSV(file);
       setCsvSummary(summary);
+      try {
+        localStorage.setItem(
+          'credora_last_csv',
+          JSON.stringify({ fileName: file.name, summary })
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
       await loadTransactions();
     } catch (err) {
       setError(err.message || 'Failed to reconcile CSV.');
     } finally {
       setUploadingCsv(false);
       event.target.value = '';
+    }
+  };
+
+  const handleReset = async () => {
+    setResetting(true);
+    setError('');
+    try {
+      await resetDashboard();
+      localStorage.removeItem('credora_last_csv');
+      setCsvFileName('');
+      setCsvSummary(null);
+      await loadTransactions();
+    } catch (err) {
+      setError(err.message || 'Failed to reset dashboard.');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -145,11 +185,21 @@ export default function OwnerDashboardView() {
           <button
             type="button"
             onClick={loadTransactions}
-            disabled={loading}
+            disabled={loading || resetting}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2 text-xs font-semibold text-slate-700 backdrop-blur-md transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0B111B]/80 dark:text-slate-200 dark:hover:border-white/20 dark:hover:bg-white/10 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={resetting || loading}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20 cursor-pointer"
+          >
+            <RotateCcw className={`h-3.5 w-3.5 ${resetting ? 'animate-spin' : ''}`} aria-hidden="true" />
+            <span>{resetting ? 'Resetting...' : 'Reset'}</span>
           </button>
 
           <button
