@@ -423,12 +423,14 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
                 utr=utr,
                 amount=amount if amount > 0 else (order.amount if order else 0.0),
                 payer_vpa=payment_entity.get("vpa") or "",
+                order_id=order.order_id if order else None,
                 reconciled=bool(order),
-                received_at=now,
+                credit_timestamp=now,
             )
         )
     elif order:
         existing_credit.reconciled = True
+        existing_credit.order_id = order.order_id
 
     if order:
         order.status = "PAID"
