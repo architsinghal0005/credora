@@ -505,27 +505,40 @@ export default function CashierView() {
                 )}
               </div>
 
-              {/* Direct UPI App Deep-Link Buttons */}
+              {/* Direct Payment / UPI App Deep-Link Buttons */}
               {currentStatus === 'WAITING' && secondsLeft > 0 && order?.upi_qr_string && (
                 <div className="flex flex-wrap items-center justify-center gap-2">
-                  <a
-                    href={order.upi_qr_string.replace(/^upi:\/\/pay/i, 'tez://upi/pay')}
-                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-                  >
-                    Open in GPay
-                  </a>
-                  <a
-                    href={order.upi_qr_string.replace(/^upi:\/\/pay/i, 'paytmmp://pay')}
-                    className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-                  >
-                    Open in Paytm
-                  </a>
-                  <a
-                    href={order.upi_qr_string}
-                    className="inline-flex items-center justify-center rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-100 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20"
-                  >
-                    Any UPI App
-                  </a>
+                  {/^https?:\/\//i.test(order.upi_qr_string) ? (
+                    <a
+                      href={order.upi_qr_string}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center rounded-xl border border-teal-200 bg-teal-50 px-4 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-100 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20"
+                    >
+                      Open Razorpay Checkout (UPI / GPay / Paytm)
+                    </a>
+                  ) : (
+                    <>
+                      <a
+                        href={order.upi_qr_string.replace(/^upi:\/\/pay/i, 'tez://upi/pay')}
+                        className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                      >
+                        Open in GPay
+                      </a>
+                      <a
+                        href={order.upi_qr_string.replace(/^upi:\/\/pay/i, 'paytmmp://pay')}
+                        className="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                      >
+                        Open in Paytm
+                      </a>
+                      <a
+                        href={order.upi_qr_string}
+                        className="inline-flex items-center justify-center rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-700 transition hover:bg-teal-100 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-300 dark:hover:bg-teal-500/20"
+                      >
+                        Any UPI App
+                      </a>
+                    </>
+                  )}
                 </div>
               )}
 

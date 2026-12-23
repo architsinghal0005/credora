@@ -1,8 +1,11 @@
+import base64
 import hashlib
 import hmac
 import json
 import os
 import random
+import urllib.error
+import urllib.request
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Generator, List, Optional
@@ -97,10 +100,49 @@ def _map_order_status_to_ledger(status: str) -> str:
     return "Pending"
 
 
+def _create_razorpay_payment_link(order_id: str, amount: float, description: Optional[str] = None) -> Optional[str]:
+    key_id = os.getenv("RAZORPAY_KEY_ID", "").strip()
+    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    if not key_id or not key_secret:
+        return None
+
+    auth = base64.b64encode(f"{key_id}:{key_secret}".encode("utf-8")).decode("ascii")
+    body = json.dumps(
+        {
+            "amount": int(round(amount * 100)),
+            "currency": "INR",
+            "reference_id": order_id,
+            "description": description or f"Credora order {order_id}",
+            "notes": {"order_id": order_id},
+        }
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://api.razorpay.com/v1/payment_links",
+        data=body,
+        headers={
+            "Authorization": f"Basic {auth}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data.get("short_url")
+    except (urllib.error.URLError, json.JSONDecodeError, OSError) as exc:
+        print(f"[Razorpay] Failed to create payment link for {order_id}: {exc}")
+        return None
+
+
 @app.post("/api/orders")
 def create_order(payload: CreateOrderRequest, db: Session = Depends(get_db)):
     order_id = _next_order_id(db)
-    upi_qr = f"upi://pay?pa={MERCHANT_VPA}&pn={MERCHANT_NAME}&am={int(payload.amount) if payload.amount.is_integer() else payload.amount}&tr={order_id}"
+    rzp_url = _create_razorpay_payment_link(order_id, payload.amount, payload.customer_note)
+    upi_qr = (
+        rzp_url
+        or f"upi://pay?pa={MERCHANT_VPA}&pn={MERCHANT_NAME}&am={int(payload.amount) if payload.amount.is_integer() else payload.amount}&tr={order_id}"
+    )
     order = Order(
         order_id=order_id,
         amount=payload.amount,
@@ -390,8 +432,11 @@ async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     payment_entity = (
         event.get("payload", {}).get("payment", {}).get("entity", {}) or {}
     )
-    notes = payment_entity.get("notes") or {}
-    order_id = notes.get("order_id")
+    payment_link_entity = (
+        event.get("payload", {}).get("payment_link", {}).get("entity", {}) or {}
+    )
+    notes = payment_entity.get("notes") or payment_link_entity.get("notes") or {}
+    order_id = notes.get("order_id") or payment_link_entity.get("reference_id")
     amount_paise = payment_entity.get("amount") or 0
     amount = round(float(amount_paise) / 100.0, 2)
 
