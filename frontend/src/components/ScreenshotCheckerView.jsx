@@ -268,7 +268,10 @@ export default function ScreenshotCheckerView() {
                       <ShieldX className="h-5 w-5" aria-hidden="true" />
                     )}
                     <span className="text-sm font-bold tracking-wide">
-                      VERDICT: {result.verdict}
+                      VERDICT:{' '}
+                      {result.verdict === 'REUSED'
+                        ? 'ALREADY REDEEMED (GENUINE)'
+                        : result.verdict}
                     </span>
                   </div>
                   <span className="font-mono text-sm font-bold tabular-nums">
