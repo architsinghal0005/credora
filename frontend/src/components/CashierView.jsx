@@ -22,7 +22,7 @@ import { useCredora } from '../context/CredoraContext.jsx';
 import { formatDateTime, formatINR } from '../utils/format.js';
 
 const QUICK_ADD_AMOUNTS = [50, 100, 200, 500];
-const ORDER_TTL_SECONDS = 300; // 5-minute countdown
+const ORDER_TTL_SECONDS = 120; // 2-minute countdown
 
 function useCountUp(target, duration = 450) {
   const [display, setDisplay] = useState(0);
