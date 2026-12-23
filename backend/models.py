@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 from sqlalchemy import (
     Boolean,
@@ -20,8 +21,8 @@ engine = create_engine(
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
-MERCHANT_VPA = "credora.shop@okaxis"
-MERCHANT_NAME = "CredoraMart"
+MERCHANT_VPA = os.getenv("MERCHANT_VPA", "neil.ahuja@ptaxis")
+MERCHANT_NAME = os.getenv("MERCHANT_NAME", "CredoraMart")
 
 
 class Order(Base):

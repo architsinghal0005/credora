@@ -13,7 +13,7 @@ const API_BASE_URL = 'https://credora-kgj2.onrender.com/api';
 // =============================================================================
 
 const MOCK_MERCHANT = {
-  vpa: 'credora.shop@okaxis',
+  vpa: 'neil.ahuja@ptaxis',
   name: 'CredoraMart',
 };
 
