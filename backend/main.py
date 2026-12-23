@@ -1,10 +1,13 @@
+import hashlib
+import hmac
 import json
+import os
 import random
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from typing import Generator, List, Optional
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -358,3 +361,85 @@ def reset_demo_data(db: Session = Depends(get_db)):
     db.commit()
     init_db()
     return {"status": "ok", "message": "Dashboard reset to initial state"}
+
+
+@app.post("/api/webhooks/razorpay")
+async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
+    raw_body = await request.body()
+    webhook_secret = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+    signature = request.headers.get("X-Razorpay-Signature", "")
+
+    if webhook_secret:
+        expected = hmac.new(
+            webhook_secret.encode("utf-8"),
+            raw_body,
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            raise HTTPException(status_code=400, detail="Invalid Razorpay webhook signature")
+
+    try:
+        event = json.loads(raw_body.decode("utf-8"))
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload")
+
+    event_type = event.get("event", "")
+    if event_type not in {"payment.captured", "order.paid", "qr_code.credited"}:
+        return {"status": "ignored", "event": event_type}
+
+    payment_entity = (
+        event.get("payload", {}).get("payment", {}).get("entity", {}) or {}
+    )
+    notes = payment_entity.get("notes") or {}
+    order_id = notes.get("order_id")
+    amount_paise = payment_entity.get("amount") or 0
+    amount = round(float(amount_paise) / 100.0, 2)
+
+    acquirer = payment_entity.get("acquirer_data") or {}
+    utr = (
+        acquirer.get("upi_transaction_id")
+        or acquirer.get("rrn")
+        or payment_entity.get("id")
+        or f"RZP{random.randint(100000000, 999999999)}"
+    )
+
+    order = None
+    if order_id:
+        order = db.query(Order).filter(Order.order_id == order_id).first()
+    if not order and amount > 0:
+        order = (
+            db.query(Order)
+            .filter(Order.status == "WAITING", Order.amount == amount)
+            .order_by(Order.created_at.desc())
+            .first()
+        )
+
+    now = datetime.now(timezone.utc)
+
+    existing_credit = db.query(BankCredit).filter(BankCredit.utr == utr).first()
+    if not existing_credit:
+        db.add(
+            BankCredit(
+                utr=utr,
+                amount=amount if amount > 0 else (order.amount if order else 0.0),
+                payer_vpa=payment_entity.get("vpa") or "",
+                reconciled=bool(order),
+                received_at=now,
+            )
+        )
+    elif order:
+        existing_credit.reconciled = True
+
+    if order:
+        order.status = "PAID"
+        order.utr = utr
+        order.paid_at = now
+
+    db.commit()
+    return {
+        "status": "ok",
+        "event": event_type,
+        "order_id": order.order_id if order else None,
+        "utr": utr,
+        "amount": amount,
+    }
