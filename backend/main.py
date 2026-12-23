@@ -237,6 +237,65 @@ def simulate_order(order_id: str, payload: SimulateOrderRequest, db: Session = D
     }
 
 
+def _sync_recent_razorpay_payments(db: Session) -> int:
+    key_id = os.getenv("RAZORPAY_KEY_ID", "").strip()
+    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    if not key_id or not key_secret:
+        return 0
+
+    auth = base64.b64encode(f"{key_id}:{key_secret}".encode("utf-8")).decode("ascii")
+    req = urllib.request.Request(
+        "https://api.razorpay.com/v1/payments?count=100",
+        headers={"Authorization": f"Basic {auth}"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, json.JSONDecodeError, OSError) as exc:
+        print(f"[Razorpay] Failed to sync payments: {exc}")
+        return 0
+
+    added = 0
+    for item in data.get("items") or []:
+        if item.get("status") != "captured":
+            continue
+        acquirer = item.get("acquirer_data") or {}
+        utr = (
+            acquirer.get("upi_transaction_id")
+            or acquirer.get("rrn")
+            or item.get("id")
+        )
+        if not utr:
+            continue
+        existing = db.query(BankCredit).filter(BankCredit.utr == utr).first()
+        if existing:
+            continue
+        amount = round(float(item.get("amount") or 0) / 100.0, 2)
+        created_ts = item.get("created_at")
+        credit_time = (
+            datetime.fromtimestamp(created_ts, tz=timezone.utc)
+            if isinstance(created_ts, (int, float))
+            else datetime.now(timezone.utc)
+        )
+        notes = item.get("notes") or {}
+        db.add(
+            BankCredit(
+                utr=utr,
+                amount=amount,
+                payer_vpa=item.get("vpa") or "",
+                order_id=notes.get("order_id"),
+                reconciled=False,
+                credit_timestamp=credit_time,
+            )
+        )
+        added += 1
+
+    if added:
+        db.commit()
+    return added
+
+
 @app.post("/api/verify-screenshot")
 async def verify_screenshot_endpoint(
     file: UploadFile = File(...),
@@ -245,6 +304,7 @@ async def verify_screenshot_endpoint(
     image_bytes = await file.read()
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Empty image file")
+    _sync_recent_razorpay_payments(db)
     return analyze_screenshot(db, image_bytes, filename=file.filename or "screenshot.png")
 
 
