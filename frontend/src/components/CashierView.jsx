@@ -112,7 +112,7 @@ export default function CashierView() {
   const animPending = useCountUp(kpis.pendingCount);
   const animActive = useCountUp(kpis.activeCount);
 
-  // Reset 5-min countdown when a new order is created
+  // Reset 2-min countdown when a new order is created
   useEffect(() => {
     if (order?.order_id) {
       setSecondsLeft(ORDER_TTL_SECONDS);
@@ -121,12 +121,12 @@ export default function CashierView() {
 
   // Tick countdown while WAITING
   useEffect(() => {
-    if (!order?.order_id || currentStatus !== 'WAITING') return undefined;
+    if (!order?.order_id || currentStatus !== 'WAITING' || secondsLeft === 0) return undefined;
     const timer = setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [order?.order_id, currentStatus]);
+  }, [order?.order_id, currentStatus, secondsLeft]);
 
   useEffect(() => {
     if (order?.order_id && currentStatus === 'PAID') {
@@ -418,10 +418,17 @@ export default function CashierView() {
                   </span>
                 </div>
 
-                {currentStatus === 'WAITING' && (
+                {currentStatus === 'WAITING' && secondsLeft > 0 && (
                   <div className="flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 font-mono text-xs font-semibold tabular-nums text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
                     <Clock className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
                     <span>Listening · {mins}:{secs}</span>
+                  </div>
+                )}
+
+                {currentStatus === 'WAITING' && secondsLeft === 0 && (
+                  <div className="flex items-center gap-1.5 rounded-full border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300">
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>QR Expired</span>
                   </div>
                 )}
 
@@ -439,6 +446,16 @@ export default function CashierView() {
                   </div>
                 )}
               </div>
+
+              {/* Expired QR Message */}
+              {currentStatus === 'WAITING' && secondsLeft === 0 && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    Payment was not completed within the 2-minute time duration. Please regenerate the QR and try again.
+                  </span>
+                </div>
+              )}
 
               {/* Bank Delay Warning */}
               {bankDelayWarning && currentStatus === 'WAITING' && (
@@ -489,7 +506,7 @@ export default function CashierView() {
               </div>
 
               {/* Direct UPI App Deep-Link Buttons */}
-              {currentStatus === 'WAITING' && order?.upi_qr_string && (
+              {currentStatus === 'WAITING' && secondsLeft > 0 && order?.upi_qr_string && (
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <a
                     href={order.upi_qr_string.replace(/^upi:\/\/pay/i, 'tez://upi/pay')}
