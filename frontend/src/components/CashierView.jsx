@@ -204,7 +204,13 @@ export default function CashierView() {
         });
       }
     } catch (err) {
-      setError(err.message || 'Failed to check order status.');
+      const msg = err.message || 'Failed to check order status.';
+      if (/not found/i.test(msg)) {
+        setAutoPoll(false);
+        setError('This order is no longer active on the server. Generate a new QR code.');
+      } else {
+        setError(msg);
+      }
     } finally {
       setChecking(false);
     }

@@ -484,6 +484,17 @@ export async function checkRefundEligibility(identifier) {
     throw new Error('Enter a 12-digit UTR number or Order ID.');
   }
 
+  if (!USE_MOCK) {
+    const res = await fetch(
+      `${API_BASE_URL}/refund-check?identifier=${encodeURIComponent(query)}`
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to check refund eligibility.');
+    }
+    return res.json();
+  }
+
   await delay(360);
 
   const normalized = query.toUpperCase();

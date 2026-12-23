@@ -42,6 +42,11 @@ app.add_middleware(
 )
 
 
+@app.get("/api/health")
+def health_check():
+    return {"status": "ok"}
+
+
 def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
