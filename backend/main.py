@@ -111,7 +111,7 @@ def _create_razorpay_payment_link(order_id: str, amount: float, description: Opt
         {
             "amount": int(round(amount * 100)),
             "currency": "INR",
-            "reference_id": order_id,
+            "reference_id": f"{order_id}-{random.randint(1000, 9999)}",
             "description": description or f"Credora order {order_id}",
             "notes": {"order_id": order_id},
         }
