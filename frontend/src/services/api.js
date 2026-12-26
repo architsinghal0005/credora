@@ -748,3 +748,31 @@ export async function getBazaarShieldAlerts(pincode = '110001') {
 
   return [];
 }
+
+export async function draftFraudClaim({ order_id, utr, amount }) {
+  if (!USE_MOCK) {
+    const res = await fetch(`${API_BASE_URL}/fraud-claim/draft`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_id, utr, amount }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to draft fraud claim.');
+    }
+    return res.json();
+  }
+
+  const now = new Date();
+  const deadline = new Date(now.getTime() + 60 * 60 * 1000);
+  const utrText = utr || 'N/A';
+  const email_subject = `URGENT: UPI Fraud Report – Order ${order_id} | UTR ${utrText} | ₹${amount}`;
+  return {
+    order_id,
+    utr: utrText,
+    amount,
+    golden_hour_deadline: deadline.toISOString(),
+    email_subject,
+    complaint_body: `Order ID: ${order_id}\nClaimed Amount: ₹${amount}\nReported UTR: ${utrText}\nBank Ledger Log: ₹0 Credit Received`,
+  };
+}

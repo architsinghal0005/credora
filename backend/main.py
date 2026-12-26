@@ -571,6 +571,46 @@ def get_bazaar_shield_alerts(
     ]
 
 
+class FraudClaimDraftRequest(BaseModel):
+    order_id: str
+    utr: Optional[str] = None
+    amount: float = 0.0
+
+
+@app.post("/api/fraud-claim/draft")
+def draft_fraud_claim(payload: FraudClaimDraftRequest):
+    now = datetime.now(timezone.utc)
+    deadline = now + timedelta(minutes=60)
+    utr_text = (payload.utr or "N/A").strip() or "N/A"
+    amt_text = f"₹{payload.amount:,.2f}"
+
+    email_subject = (
+        f"URGENT: UPI Fraud Report – Order {payload.order_id} | UTR {utr_text} | {amt_text}"
+    )
+    complaint_body = (
+        f"To: Cybercrime Helpline (1930) / Bank Nodal Officer\n\n"
+        f"Subject: {email_subject}\n\n"
+        f"I am reporting a suspected fake/fraudulent UPI payment attempt detected via Credora.\n\n"
+        f"Order ID: {payload.order_id}\n"
+        f"Claimed Amount: {amt_text}\n"
+        f"Reported UTR: {utr_text}\n"
+        f"Bank Ledger Log: ₹0 Credit Received (Unverified / Not Credited)\n"
+        f"Incident Timestamp (UTC): {_iso(now)}\n"
+        f"Golden Hour Deadline (UTC): {_iso(deadline)}\n\n"
+        f"Kindly freeze/flag the suspect UTR and assist with further investigation.\n\n"
+        f"Regards,\nCredora Merchant ({MERCHANT_NAME} / {MERCHANT_VPA})"
+    )
+
+    return {
+        "order_id": payload.order_id,
+        "utr": utr_text,
+        "amount": payload.amount,
+        "golden_hour_deadline": _iso(deadline),
+        "email_subject": email_subject,
+        "complaint_body": complaint_body,
+    }
+
+
 @app.post("/api/webhooks/razorpay")
 async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     raw_body = await request.body()

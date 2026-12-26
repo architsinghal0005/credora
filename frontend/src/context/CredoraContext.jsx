@@ -101,15 +101,62 @@ export function CredoraProvider({ children }) {
 
   // Bazaar Shield nearby community scammer alerts
   const [bazaarAlerts, setBazaarAlerts] = useState([]);
+  const lastAlertIdRef = useRef(null);
+
+  const playScamAlertSound = useCallback(() => {
+    if (soundMuted) return;
+    if (typeof window === 'undefined') return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+
+      // 3 crisp two-tone warning pulses spanning ~1.5 seconds
+      const pulses = [
+        [0.0, 880, 0.22],
+        [0.24, 660, 0.22],
+        [0.52, 880, 0.22],
+        [0.76, 660, 0.22],
+        [1.04, 880, 0.22],
+        [1.28, 660, 0.22],
+      ];
+
+      pulses.forEach(([offset, freq, dur]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + offset + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + dur + 0.02);
+      });
+
+      setTimeout(() => ctx.close().catch(() => {}), 1800);
+    } catch {
+      // Ignore Web Audio restrictions
+    }
+  }, [soundMuted]);
 
   const refreshBazaarAlerts = useCallback(async (pincode = '110001') => {
     try {
       const data = await getBazaarShieldAlerts(pincode);
-      setBazaarAlerts(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      if (list[0]?.id && lastAlertIdRef.current !== null && list[0].id !== lastAlertIdRef.current) {
+        playScamAlertSound();
+      }
+      if (list[0]?.id) {
+        lastAlertIdRef.current = list[0].id;
+      }
+      setBazaarAlerts(list);
     } catch {
       // Ignore transient network errors
     }
-  }, []);
+  }, [playScamAlertSound]);
 
   useEffect(() => {
     refreshBazaarAlerts('110001');
@@ -118,13 +165,15 @@ export function CredoraProvider({ children }) {
   const broadcastBazaarAlert = useCallback(
     async ({ utr, vpa, reason, pincode = '110001' }) => {
       const alert = await reportBazaarShield({ utr, vpa, reason, pincode });
+      lastAlertIdRef.current = alert.id;
       setBazaarAlerts((prev) => [
         alert,
         ...prev.filter((item) => item.id !== alert.id),
       ]);
+      playScamAlertSound();
       return alert;
     },
-    []
+    [playScamAlertSound]
   );
 
   const triggerDemoBazaarAlert = useCallback(async () => {
