@@ -7,6 +7,8 @@ import {
   Loader2,
   ChevronRight,
   GitCompareArrows,
+  Lock,
+  LogOut,
 } from 'lucide-react';
 import { getTransactions, uploadBankCSV, resetDashboard } from '../services/api.js';
 import { useCredora } from '../context/CredoraContext.jsx';
@@ -46,6 +48,44 @@ function useCountUp(target, duration = 450) {
 export default function OwnerDashboardView() {
   const { openFraudAlert } = useCredora();
   const csvInputRef = useRef(null);
+
+  const [isAuthed, setIsAuthed] = useState(() => {
+    try {
+      return localStorage.getItem('credora_owner_authed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [loginUser, setLoginUser] = useState('');
+  const [loginPass, setLoginPass] = useState('');
+  const [loginError, setLoginError] = useState('');
+
+  const handleLogin = (event) => {
+    event.preventDefault();
+    if (loginUser.trim() === 'user1' && loginPass === 'credora1') {
+      setIsAuthed(true);
+      setLoginError('');
+      try {
+        localStorage.setItem('credora_owner_authed', '1');
+      } catch {
+        // Ignore storage errors
+      }
+    } else {
+      setLoginError('Invalid username or password.');
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAuthed(false);
+    setLoginUser('');
+    setLoginPass('');
+    setLoginError('');
+    try {
+      localStorage.removeItem('credora_owner_authed');
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -169,6 +209,77 @@ export default function OwnerDashboardView() {
       ? Math.round((csvSummary.matched / csvSummary.total_rows) * 100)
       : 0;
 
+  if (!isAuthed) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
+        <div className="w-full max-w-sm rounded-2xl border border-slate-200/90 bg-white/90 p-6 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-[#0B111B]/80 dark:shadow-lg">
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-500/30 dark:bg-teal-500/10 dark:text-teal-400">
+              <Lock className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <h2 className="mt-4 text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              Owner Admin Login
+            </h2>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Sign in to access the Owner Dashboard &amp; reconciliation ledger.
+            </p>
+          </div>
+
+          <form onSubmit={handleLogin} className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="owner-username"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Username
+              </label>
+              <input
+                id="owner-username"
+                type="text"
+                autoComplete="username"
+                value={loginUser}
+                onChange={(e) => setLoginUser(e.target.value)}
+                placeholder="Enter username"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-black/40 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="owner-password"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Password
+              </label>
+              <input
+                id="owner-password"
+                type="password"
+                autoComplete="current-password"
+                value={loginPass}
+                onChange={(e) => setLoginPass(e.target.value)}
+                placeholder="Enter password"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 dark:border-white/10 dark:bg-black/40 dark:text-white"
+              />
+            </div>
+
+            {loginError && (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                {loginError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-600 cursor-pointer"
+            >
+              Sign In
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <BazaarShieldBanner />
@@ -201,6 +312,15 @@ export default function OwnerDashboardView() {
           >
             <FileDown className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Export PDF</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-3.5 py-2 text-xs font-semibold text-slate-700 backdrop-blur-md transition hover:bg-slate-50 dark:border-white/10 dark:bg-[#0B111B]/80 dark:text-slate-200 dark:hover:border-white/20 dark:hover:bg-white/10 cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Logout</span>
           </button>
         </div>
       </div>
