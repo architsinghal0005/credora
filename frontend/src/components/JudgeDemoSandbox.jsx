@@ -6,6 +6,7 @@ import {
   Clock,
   ShieldAlert,
   Loader2,
+  Radio,
 } from 'lucide-react';
 import { useCredora } from '../context/CredoraContext.jsx';
 
@@ -17,6 +18,7 @@ export default function JudgeDemoSandbox() {
     triggerDemoRealPayment,
     triggerDemoDelayedPayment,
     triggerDemoFakeScreenshot,
+    triggerDemoBazaarAlert,
   } = useCredora();
 
   return (
@@ -111,6 +113,21 @@ export default function JudgeDemoSandbox() {
                 <p className="font-bold">Simulate Fake Screenshot</p>
                 <p className="text-[10px] font-normal text-rose-100">
                   Triggers FAKE_BLOCKED + Fraud Modal
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              disabled={demoBusy}
+              onClick={triggerDemoBazaarAlert}
+              className="flex w-full items-center gap-2.5 rounded-xl bg-violet-600/95 px-3 py-2 text-left text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-55 cursor-pointer"
+            >
+              <Radio className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-bold">Simulate Nearby Alert</p>
+                <p className="text-[10px] font-normal text-violet-100">
+                  Broadcasts Bazaar Shield warning
                 </p>
               </div>
             </button>

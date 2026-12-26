@@ -10,14 +10,17 @@ import {
   Ban,
   ShieldOff,
   CheckCircle2,
+  Radio,
 } from 'lucide-react';
 import { formatDateTime, formatINR } from '../utils/format.js';
 import { exportOrderFraudEvidencePdf } from '../utils/pdfExport.js';
 import { useCredora } from '../context/CredoraContext.jsx';
 
 export default function FraudEvidenceModal({ open, loading, evidence, onClose }) {
-  const { isBlacklisted, toggleBlacklist } = useCredora();
+  const { isBlacklisted, toggleBlacklist, broadcastBazaarAlert } = useCredora();
   const [toggling, setToggling] = useState(false);
+  const [broadcasting, setBroadcasting] = useState(false);
+  const [broadcasted, setBroadcasted] = useState(false);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -198,6 +201,42 @@ export default function FraudEvidenceModal({ open, loading, evidence, onClose })
                   </span>
                 </button>
               )}
+
+              {/* Bazaar Shield Broadcast Button */}
+              <button
+                type="button"
+                disabled={broadcasting || broadcasted}
+                onClick={async () => {
+                  setBroadcasting(true);
+                  try {
+                    await broadcastBazaarAlert({
+                      utr: evidence?.utr || null,
+                      vpa: evidence?.scammer_vpa || null,
+                      reason:
+                        evidence?.forensics_flags?.[0] ||
+                        'Suspected fake UPI screenshot',
+                      pincode: '110001',
+                    });
+                    setBroadcasted(true);
+                  } finally {
+                    setBroadcasting(false);
+                  }
+                }}
+                className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition cursor-pointer disabled:opacity-70 ${
+                  broadcasted
+                    ? 'border-amber-300 bg-amber-50 text-amber-800'
+                    : 'border-amber-500/50 bg-amber-500 text-white hover:bg-amber-600'
+                }`}
+              >
+                <Radio className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {broadcasted
+                    ? 'Broadcasted to Nearby Shops'
+                    : broadcasting
+                      ? 'Broadcasting...'
+                      : 'Flag & Broadcast to Nearby Shops'}
+                </span>
+              </button>
 
               {/* Cybercrime Direct Action Links */}
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

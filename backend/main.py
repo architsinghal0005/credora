@@ -7,7 +7,7 @@ import random
 import urllib.error
 import urllib.request
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Generator, List, Optional
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
@@ -20,6 +20,7 @@ from models import (
     MERCHANT_NAME,
     MERCHANT_VPA,
     BankCredit,
+    BazaarShieldAlert,
     Blacklist,
     FlaggedIncident,
     Order,
@@ -174,6 +175,7 @@ def get_order_status(order_id: str, db: Session = Depends(get_db)):
         "status": order.status,
         "utr": order.utr,
         "paid_at": _iso(order.paid_at),
+        "order_code_suffix": order.order_id[-2:] if order.status == "PAID" else None,
     }
 
 
@@ -234,6 +236,7 @@ def simulate_order(order_id: str, payload: SimulateOrderRequest, db: Session = D
         "status": order.status,
         "utr": order.utr,
         "paid_at": _iso(order.paid_at),
+        "order_code_suffix": order.order_id[-2:] if order.status == "PAID" else None,
     }
 
 
@@ -305,7 +308,25 @@ async def verify_screenshot_endpoint(
     if not image_bytes:
         raise HTTPException(status_code=400, detail="Empty image file")
     _sync_recent_razorpay_payments(db)
-    return analyze_screenshot(db, image_bytes, filename=file.filename or "screenshot.png")
+    result = analyze_screenshot(db, image_bytes, filename=file.filename or "screenshot.png")
+    extracted_utr = (result.get("extracted_utr") or "").strip()
+    if extracted_utr:
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+        nearby = (
+            db.query(BazaarShieldAlert)
+            .filter(
+                BazaarShieldAlert.utr == extracted_utr,
+                BazaarShieldAlert.updated_at >= cutoff,
+            )
+            .first()
+        )
+        if nearby:
+            flags = list(result.get("forensics_flags") or [])
+            flags.append(
+                f"Bazaar Shield Alert: Reported {nearby.report_count}x near pincode {nearby.pincode} ({nearby.reason})"
+            )
+            result["forensics_flags"] = flags
+    return result
 
 
 @app.get("/api/transactions")
@@ -463,6 +484,91 @@ def reset_demo_data(db: Session = Depends(get_db)):
     db.commit()
     init_db()
     return {"status": "ok", "message": "Dashboard reset to initial state"}
+
+
+class BazaarShieldReportRequest(BaseModel):
+    utr: Optional[str] = None
+    vpa: Optional[str] = None
+    reason: str = "Suspected fake UPI screenshot"
+    pincode: str = "110001"
+
+
+@app.post("/api/bazaar-shield/report")
+def report_bazaar_shield(
+    payload: BazaarShieldReportRequest,
+    db: Session = Depends(get_db),
+):
+    utr = (payload.utr or "").strip() or None
+    vpa = (payload.vpa or "").strip() or None
+    pincode = (payload.pincode or "110001").strip() or "110001"
+    reason = (payload.reason or "Suspected fake UPI screenshot").strip()
+
+    if not utr and not vpa:
+        raise HTTPException(status_code=400, detail="Provide either a UTR or VPA to report.")
+
+    query = db.query(BazaarShieldAlert).filter(BazaarShieldAlert.pincode == pincode)
+    if utr:
+        query = query.filter(BazaarShieldAlert.utr == utr)
+    else:
+        query = query.filter(BazaarShieldAlert.vpa == vpa)
+
+    existing = query.first()
+    now = datetime.now(timezone.utc)
+    if existing:
+        existing.report_count += 1
+        existing.reason = reason
+        existing.updated_at = now
+        alert = existing
+    else:
+        alert = BazaarShieldAlert(
+            utr=utr,
+            vpa=vpa,
+            reason=reason,
+            pincode=pincode,
+            report_count=1,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(alert)
+
+    db.commit()
+    db.refresh(alert)
+    return {
+        "id": alert.id,
+        "utr": alert.utr,
+        "vpa": alert.vpa,
+        "reason": alert.reason,
+        "pincode": alert.pincode,
+        "report_count": alert.report_count,
+        "created_at": _iso(alert.created_at),
+        "updated_at": _iso(alert.updated_at),
+    }
+
+
+@app.get("/api/bazaar-shield/alerts")
+def get_bazaar_shield_alerts(
+    pincode: str = "110001",
+    db: Session = Depends(get_db),
+):
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    pin = (pincode or "").strip()
+    query = db.query(BazaarShieldAlert).filter(BazaarShieldAlert.updated_at >= cutoff)
+    if pin:
+        query = query.filter(BazaarShieldAlert.pincode == pin)
+    alerts = query.order_by(BazaarShieldAlert.updated_at.desc()).limit(20).all()
+    return [
+        {
+            "id": a.id,
+            "utr": a.utr,
+            "vpa": a.vpa,
+            "reason": a.reason,
+            "pincode": a.pincode,
+            "report_count": a.report_count,
+            "created_at": _iso(a.created_at),
+            "updated_at": _iso(a.updated_at),
+        }
+        for a in alerts
+    ]
 
 
 @app.post("/api/webhooks/razorpay")

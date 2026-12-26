@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { createOrder, checkOrderStatus, getTransactions } from '../services/api.js';
 import { useCredora } from '../context/CredoraContext.jsx';
+import BazaarShieldBanner from './BazaarShieldBanner.jsx';
 import { formatDateTime, formatINR } from '../utils/format.js';
 
 const QUICK_ADD_AMOUNTS = [50, 100, 200, 500];
@@ -59,6 +60,8 @@ export default function CashierView() {
     openFraudAlert,
     activityFeed,
     pushActivity,
+    voiceLang,
+    setVoiceLang,
   } = useCredora();
 
   const [amountInput, setAmountInput] = useState('');
@@ -258,6 +261,43 @@ export default function CashierView() {
 
   return (
     <div className="space-y-5">
+      <BazaarShieldBanner />
+
+      {/* Voice Alert Language Toggle */}
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          Voice Alert:
+        </span>
+        <div
+          role="group"
+          aria-label="Voice alert language"
+          className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 text-[11px] font-semibold dark:border-white/10 dark:bg-[#0B111B]/80"
+        >
+          <button
+            type="button"
+            onClick={() => setVoiceLang('en')}
+            className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+              voiceLang === 'en'
+                ? 'bg-teal-700 text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            English
+          </button>
+          <button
+            type="button"
+            onClick={() => setVoiceLang('hi')}
+            className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+              voiceLang === 'hi'
+                ? 'bg-teal-700 text-white'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            हिंदी
+          </button>
+        </div>
+      </div>
+
       {/* Compact KPI Strip */}
       <section aria-label="Today's Metrics" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-white/10 dark:bg-[#0B111B]/80">
@@ -475,6 +515,13 @@ export default function CashierView() {
                     <h3 className="mt-3 text-lg font-bold text-emerald-700 dark:text-emerald-400">
                       Payment Verified
                     </h3>
+                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-100/80 px-3.5 py-1.5 font-mono text-sm font-bold tracking-wider text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
+                      <span>
+                        CODE:{' '}
+                        {statusInfo?.order_code_suffix ||
+                          String(order?.order_id || '').replace(/\D/g, '').slice(-2)}
+                      </span>
+                    </div>
                     {statusInfo?.utr && (
                       <div className="mt-2 inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/80 px-3 py-1.5 font-mono text-xs font-semibold tabular-nums text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
                         <span>Bank UTR: {statusInfo.utr}</span>

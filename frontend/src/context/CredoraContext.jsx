@@ -11,6 +11,8 @@ import {
   simulateOrderOutcome,
   getFraudEvidence,
   toggleBlacklistEntry,
+  getBazaarShieldAlerts,
+  reportBazaarShield,
 } from '../services/api.js';
 
 const CredoraContext = createContext(null);
@@ -83,30 +85,98 @@ export function CredoraProvider({ children }) {
   // Global Blacklisted VPA / UTR registry (synced with api.js)
   const [blacklistedSet, setBlacklistedSet] = useState(() => new Set());
 
+  // Voice language ('en' | 'hi') for multi-language anti-spoof alerts
+  const [voiceLang, setVoiceLang] = useState(() => {
+    if (typeof window === 'undefined') return 'en';
+    return localStorage.getItem('credora_voice_lang') === 'hi' ? 'hi' : 'en';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('credora_voice_lang', voiceLang);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [voiceLang]);
+
+  // Bazaar Shield nearby community scammer alerts
+  const [bazaarAlerts, setBazaarAlerts] = useState([]);
+
+  const refreshBazaarAlerts = useCallback(async (pincode = '110001') => {
+    try {
+      const data = await getBazaarShieldAlerts(pincode);
+      setBazaarAlerts(Array.isArray(data) ? data : []);
+    } catch {
+      // Ignore transient network errors
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshBazaarAlerts('110001');
+  }, [refreshBazaarAlerts]);
+
+  const broadcastBazaarAlert = useCallback(
+    async ({ utr, vpa, reason, pincode = '110001' }) => {
+      const alert = await reportBazaarShield({ utr, vpa, reason, pincode });
+      setBazaarAlerts((prev) => [
+        alert,
+        ...prev.filter((item) => item.id !== alert.id),
+      ]);
+      return alert;
+    },
+    []
+  );
+
+  const triggerDemoBazaarAlert = useCallback(async () => {
+    setDemoBusy(true);
+    try {
+      const utr = `4356${Math.floor(10000000 + Math.random() * 89999999)}`;
+      await broadcastBazaarAlert({
+        utr,
+        vpa: 'scammer.fake@okaxis',
+        reason: 'Edited GPay screenshot reported by nearby shop',
+        pincode: '110001',
+      });
+    } finally {
+      setDemoBusy(false);
+    }
+  }, [broadcastBazaarAlert]);
+
   const announcedOrderRef = useRef(null);
 
-  const speakPaymentReceived = useCallback((amount) => {
-    if (soundMuted) return;
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(
-        `₹${amount} received on Credora`
-      );
-      utterance.lang = 'en-IN';
-      utterance.rate = 0.95;
-      utterance.pitch = 1;
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      // Ignore speech synthesis restrictions
-    }
-  }, [soundMuted]);
+  const speakPaymentReceived = useCallback(
+    (amount, orderId = '') => {
+      if (soundMuted) return;
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const digits = String(orderId || '').replace(/\D/g, '');
+        const code = digits ? digits.slice(-2) : '';
+        const text =
+          voiceLang === 'hi'
+            ? code
+              ? `Order ${code} ke ${amount} rupaye Credora par jama ho gaye hain`
+              : `Credora par ${amount} rupaye jama ho gaye hain`
+            : code
+              ? `Order ${code}: ₹${amount} received on Credora`
+              : `₹${amount} received on Credora`;
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = voiceLang === 'hi' ? 'hi-IN' : 'en-IN';
+        utterance.rate = 0.95;
+        utterance.pitch = 1;
+        window.speechSynthesis.speak(utterance);
+      } catch {
+        // Ignore speech synthesis restrictions
+      }
+    },
+    [soundMuted, voiceLang]
+  );
 
   const announcePaidOnce = useCallback(
     (orderId, amount) => {
       if (!orderId || announcedOrderRef.current === orderId) return;
       announcedOrderRef.current = orderId;
-      speakPaymentReceived(amount);
+      speakPaymentReceived(amount, orderId);
     },
     [speakPaymentReceived]
   );
@@ -266,6 +336,12 @@ export function CredoraProvider({ children }) {
     toggleTheme,
     soundMuted,
     toggleSoundMuted,
+    voiceLang,
+    setVoiceLang,
+    bazaarAlerts,
+    refreshBazaarAlerts,
+    broadcastBazaarAlert,
+    triggerDemoBazaarAlert,
     activityFeed,
     pushActivity,
   };

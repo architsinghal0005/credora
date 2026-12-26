@@ -75,6 +75,19 @@ class Blacklist(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
 
 
+class BazaarShieldAlert(Base):
+    __tablename__ = "bazaar_shield_alerts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    utr = Column(String(64), index=True, nullable=True)
+    vpa = Column(String(128), index=True, nullable=True)
+    reason = Column(String(255), nullable=False, default="Suspected fake UPI screenshot")
+    pincode = Column(String(16), index=True, nullable=False, default="110001")
+    report_count = Column(Integer, nullable=False, default=1)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     seed_initial_data()

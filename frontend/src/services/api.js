@@ -708,3 +708,43 @@ export async function resetDashboard() {
   MOCK_ORDERS.clear();
   return { status: 'ok' };
 }
+
+export async function reportBazaarShield({ utr, vpa, reason, pincode = '110001' }) {
+  if (!USE_MOCK) {
+    const res = await fetch(`${API_BASE_URL}/bazaar-shield/report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ utr, vpa, reason, pincode }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to broadcast Bazaar Shield alert.');
+    }
+    return res.json();
+  }
+
+  return {
+    id: Date.now(),
+    utr: utr || null,
+    vpa: vpa || null,
+    reason: reason || 'Suspected fake UPI screenshot',
+    pincode,
+    report_count: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function getBazaarShieldAlerts(pincode = '110001') {
+  if (!USE_MOCK) {
+    const res = await fetch(
+      `${API_BASE_URL}/bazaar-shield/alerts?pincode=${encodeURIComponent(pincode)}`
+    );
+    if (!res.ok) {
+      throw new Error('Failed to load Bazaar Shield alerts.');
+    }
+    return res.json();
+  }
+
+  return [];
+}

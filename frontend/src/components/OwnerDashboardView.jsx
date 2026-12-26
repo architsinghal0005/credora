@@ -13,6 +13,7 @@ import { useCredora } from '../context/CredoraContext.jsx';
 import { formatDateTime, formatINR } from '../utils/format.js';
 import { exportTransactionsEvidencePdf } from '../utils/pdfExport.js';
 import StatusBadge from './StatusBadge.jsx';
+import BazaarShieldBanner from './BazaarShieldBanner.jsx';
 
 const FILTER_TABS = [
   { id: 'All', label: 'All' },
@@ -170,6 +171,7 @@ export default function OwnerDashboardView() {
 
   return (
     <div className="space-y-6">
+      <BazaarShieldBanner />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
