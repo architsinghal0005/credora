@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { verifyScreenshot, checkRefundEligibility } from '../services/api.js';
 import { useCredora } from '../context/CredoraContext.jsx';
+import BazaarShieldBanner from './BazaarShieldBanner.jsx';
 import { formatINR } from '../utils/format.js';
 import { exportScreenshotEvidencePdf } from '../utils/pdfExport.js';
 
@@ -144,6 +145,7 @@ export default function ScreenshotCheckerView() {
 
   return (
     <div className="space-y-6">
+      <BazaarShieldBanner />
       {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

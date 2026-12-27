@@ -30,14 +30,14 @@ export default function FraudEvidenceModal({ open, loading, evidence, onClose })
   const [goldenLeft, setGoldenLeft] = useState(3600);
 
   useEffect(() => {
-    if (!open || !evidence) return undefined;
+    if (!open || !evidence?.order_id) return undefined;
     setGoldenLeft(3600);
     setCopiedClaim(false);
     setBroadcasted(false);
 
     let cancelled = false;
     draftFraudClaim({
-      order_id: evidence.order_id || 'UNKNOWN',
+      order_id: evidence.order_id,
       utr: evidence.utr || '',
       amount: Number(evidence.amount || 0),
     })
@@ -56,7 +56,7 @@ export default function FraudEvidenceModal({ open, loading, evidence, onClose })
       cancelled = true;
       clearInterval(timer);
     };
-  }, [open, evidence]);
+  }, [open, evidence?.order_id, evidence?.utr, evidence?.amount]);
 
   const gMins = String(Math.floor(goldenLeft / 60)).padStart(2, '0');
   const gSecs = String(goldenLeft % 60).padStart(2, '0');

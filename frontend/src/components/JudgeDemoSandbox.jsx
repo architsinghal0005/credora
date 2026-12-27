@@ -24,7 +24,7 @@ export default function JudgeDemoSandbox() {
   return (
     <aside
       aria-label="Judge Demo Controls"
-      className="fixed right-3 bottom-20 z-40 sm:right-5 md:bottom-5"
+      className="fixed left-3 bottom-20 z-40 sm:left-5 md:bottom-5"
     >
       {!expanded ? (
         <button

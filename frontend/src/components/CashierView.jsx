@@ -275,6 +275,7 @@ export default function CashierView() {
         >
           <button
             type="button"
+            aria-pressed={voiceLang === 'en'}
             onClick={() => setVoiceLang('en')}
             className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
               voiceLang === 'en'
@@ -286,6 +287,7 @@ export default function CashierView() {
           </button>
           <button
             type="button"
+            aria-pressed={voiceLang === 'hi'}
             onClick={() => setVoiceLang('hi')}
             className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
               voiceLang === 'hi'
