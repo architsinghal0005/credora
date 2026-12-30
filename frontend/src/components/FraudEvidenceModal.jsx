@@ -120,11 +120,11 @@ export default function FraudEvidenceModal({ open, loading, evidence, onClose })
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-t-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl backdrop-blur-md dark:border-white/10 dark:bg-[#0B111B]/95 dark:text-white sm:rounded-2xl overflow-hidden"
+        className="flex max-h-[90vh] w-full max-w-xl flex-col rounded-t-3xl border border-slate-200 bg-white text-slate-900 shadow-2xl backdrop-blur-md dark:border-white/10 dark:bg-[#0B111B]/95 dark:text-white sm:rounded-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 bg-rose-700 px-5 py-4 text-white">
+        <div className="flex shrink-0 items-start justify-between gap-3 bg-rose-700 px-5 py-3.5 text-white">
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0" aria-hidden="true" />
             <div>
@@ -147,7 +147,7 @@ export default function FraudEvidenceModal({ open, loading, evidence, onClose })
         </div>
 
         {/* Body */}
-        <div className="max-h-[72vh] overflow-y-auto p-5 space-y-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {loading || !evidence ? (
             <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-600">
               <Loader2 className="h-4 w-4 animate-spin text-rose-600" aria-hidden="true" />
