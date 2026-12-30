@@ -239,6 +239,7 @@ export function CredoraProvider({ children }) {
 
   const openFraudAlert = useCallback(async (orderIdOrEvidence, overrides = {}) => {
     setFraudModalOpen(true);
+    playScamAlertSound();
 
     if (orderIdOrEvidence && typeof orderIdOrEvidence === 'object') {
       setFraudLoading(false);
